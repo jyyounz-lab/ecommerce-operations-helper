@@ -1,4 +1,4 @@
-import {APP_VERSION,calculators,evaluate,number} from './calculators.js?v=2.0.1';
+import {APP_VERSION,calculators,evaluate,number} from './calculators.js?v=2.1.0';
 const $=s=>document.querySelector(s),KEY='ecommerce-helper:v2',LEGACY_KEY='ecommerce-helper:v1';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaults=c=>Object.fromEntries(c.fields.map(f=>[f.id,String(f.defaultValue)]));
@@ -28,7 +28,7 @@ $('#confirm-cancel').onclick=()=>$('#confirm').close();$('#confirm-ok').onclick=
 function navigation(){
  const group=current().group,groups=['商品定價','獲利促銷','營運目標','流量廣告'];
  $('#groups').innerHTML=groups.map(g=>`<button aria-pressed="${g===group}" data-group="${g}">${g}</button>`).join('');
- $('#tools').innerHTML=calculators.filter(c=>c.group===group).map(c=>`<button aria-pressed="${c.id===state.active}" data-tool="${c.id}">${c.title}${c.isNew?'<span class="new">新增</span>':''}</button>`).join('');
+ $('#tools').innerHTML=calculators.filter(c=>c.group===group).map(c=>`<button aria-pressed="${c.id===state.active}" data-tool="${c.id}" aria-label="${c.title}">${c.navLabel||c.title}${c.isNew?'<span class="new">新增</span>':''}</button>`).join('');
  $('#saved-count').textContent=state.records.length;
 }
 $('#groups').onclick=e=>{const b=e.target.closest('[data-group]');if(b)select(calculators.find(c=>c.group===b.dataset.group).id);};
@@ -37,7 +37,7 @@ function select(id){state.active=id;persist();render();$('#calc-title').focus({p
 function render(){
  const c=current(),raw=rawFor(c);navigation();
  $('#workspace').innerHTML=`<div class="workspace-head"><div><h2 id="calc-title" tabindex="-1">${c.title}</h2><p>${c.subtitle}</p></div><div class="actions"><button class="quiet" id="reset-current">恢復範例</button><button class="quiet" id="clear-current">清除此項</button></div></div>
- <div class="workspace-grid"><div class="input-panel"><p class="section-label"><span>01</span> 輸入條件</p><div class="formula formula-first"><h3>計算公式</h3><p>${c.formulaText}</p><p class="percent-help">百分比輸入 35 代表 35%；計算時換算為 0.35。</p></div><div class="fields">${c.fields.map(f=>`<div class="field"><label for="field-${f.id}">${f.label}</label><div class="input-wrap"><input type="number" inputmode="decimal" step="any" min="0" ${f.max===undefined?'':`max="${f.max}"`} id="field-${f.id}" name="${f.id}" value="${escape(raw[f.id])}" aria-describedby="hint-${f.id} error-${f.id}"><span>${f.unit}</span></div><p class="hint" id="hint-${f.id}">${f.hint||''}</p><p class="error" id="error-${f.id}"></p></div>`).join('')}</div></div>
+ <div class="workspace-grid"><div class="input-panel"><p class="section-label"><span>01</span> 輸入條件</p><div class="formula formula-first"><h3>計算公式</h3><p>${c.formulaText}</p>${c.formulaHelp||c.fields.some(f=>f.rate)?`<p class="percent-help">${c.formulaHelp||'百分比輸入 35 代表 35%；計算時換算為 0.35。'}</p>`:''}</div><div class="fields">${c.fields.map(f=>`<div class="field"><label for="field-${f.id}">${f.label}</label><div class="input-wrap"><input type="number" inputmode="decimal" step="any" min="0" ${f.max===undefined?'':`max="${f.max}"`} id="field-${f.id}" name="${f.id}" value="${escape(raw[f.id])}" aria-describedby="hint-${f.id} error-${f.id}"><span>${f.unit}</span></div><p class="hint" id="hint-${f.id}">${f.hint||''}</p><p class="error" id="error-${f.id}"></p></div>`).join('')}</div></div>
  <aside class="result-panel" aria-label="試算結果"><div class="result-box"><p class="result-label">${c.resultLabel}</p><output id="result" aria-live="polite" aria-atomic="true"></output><p id="result-status" class="result-status"></p><div class="substitution"><h3>數字代入</h3><p id="substitution"></p></div></div><dl class="breakdown" id="breakdown"></dl><div id="scenarios"></div><p class="note">${c.note}</p><div class="save-box"><input id="record-name" aria-label="方案名稱" maxlength="40" placeholder="方案名稱，例如：商品 A 原價"><button id="save-record" class="primary">儲存方案</button></div><p class="muted">最多 50 組 · 同一工具可儲存多組並比較</p></aside></div>`;
  $('#workspace').querySelectorAll('.field input').forEach(el=>el.addEventListener('input',()=>{state.drafts[c.id]=readInputs();persist();updateResult();}));
  $('#reset-current').onclick=()=>confirmAction('恢復此項範例？','只會取代目前工具的輸入；其他工具與已存方案保持不變。',()=>{state.drafts[c.id]=defaults(c);persist();render();toast('已恢復範例值');});
@@ -80,11 +80,11 @@ $('#compare-button').onclick=()=>{
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.close).close());
 $('#settings-button').onclick=()=>$('#settings').showModal();
-$('#clear-all').onclick=()=>confirmAction('清除全部本機資料？','將清空九項工具的輸入與所有已存方案，無法復原。',()=>{state.records=[];for(const c of calculators)state.drafts[c.id]=Object.fromEntries(c.fields.map(f=>[f.id,'']));persist();render();$('#settings').close();toast('已清除全部本機資料');});
+$('#clear-all').onclick=()=>confirmAction('清除全部本機資料？','將清空所有工具的輸入與已存方案，無法復原。',()=>{state.records=[];for(const c of calculators)state.drafts[c.id]=Object.fromEntries(c.fields.map(f=>[f.id,'']));persist();render();$('#settings').close();toast('已清除全部本機資料');});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install-button').hidden=false;});
 $('#install-button').onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#install-button').hidden=true;};
 let offlineReady=false;
 function network(){ $('#network').textContent=offlineReady?(navigator.onLine?'● 離線資源已就緒':'● 目前離線 · 可繼續試算'):(navigator.onLine?'○ 線上使用 · 離線資源未就緒':'○ 目前離線 · 快取未確認'); }
 window.addEventListener('online',network);window.addEventListener('offline',network);
-async function prepareOffline(){try{if(!('serviceWorker' in navigator))return;await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;const cache=await caches.open(`ecommerce-helper-v${APP_VERSION}`);offlineReady=Boolean(await cache.match('./app.js?v=2.0.1'));network();}catch{network();}}
+async function prepareOffline(){try{if(!('serviceWorker' in navigator))return;await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;const cache=await caches.open(`ecommerce-helper-v${APP_VERSION}`);offlineReady=Boolean(await cache.match('./app.js?v=2.1.0'));network();}catch{network();}}
 $('#version').textContent=`v${APP_VERSION}`;render();storageStatus();network();prepareOffline();
