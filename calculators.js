@@ -1,4 +1,4 @@
-export const APP_VERSION='2.1.0';
+export const APP_VERSION='2.2.0';
 export const number=v=>new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2}).format(v);
 export const money=v=>`NT$${number(v)}`;
 export const percent=v=>`${number(v*100)}%`;
@@ -27,7 +27,26 @@ export const calculators=[
  {id:'forecast',group:'流量廣告',title:'業績預估',subtitle:'看懂曝光、點擊到成交的每一步。',resultLabel:'預估營業額',formulaText:'曝光量 × 點擊率 × 轉換率 × 平均客單價',fields:[amount('impressions','曝光量',100000,'次'),rate('clickRate','點擊率',2),rate('conversionRate','轉換率',3),amount('orderValue','平均客單價',1200)],calculate:v=>v.impressions*v.clickRate*v.conversionRate*v.orderValue,format:money,substitute:v=>`${number(v.impressions)} × ${percent(v.clickRate)} × ${percent(v.conversionRate)} × ${number(v.orderValue)}`,details:v=>[row('預估點擊＝曝光 × 點擊率',`${number(v.impressions*v.clickRate)} 次`),row('預估訂單＝點擊 × 轉換率',`${number(v.impressions*v.clickRate*v.conversionRate)} 筆`)],scenarios:v=>[.8,1,1.2].map((f,i)=>({label:['保守','目前','樂觀'][i],rate:percent(Math.min(1,v.conversionRate*f)),value:money(v.impressions*v.clickRate*Math.min(1,v.conversionRate*f)*v.orderValue)})),note:'情境比較僅將轉換率乘以 0.8／1／1.2（最高 100%），其他條件不變；屬於假設試算，不代表保證業績。預估訂單可為小數。'},
  {id:'contribution',group:'獲利促銷',title:'單筆實際獲利',subtitle:'把每單費用算進來，看還剩多少。',isNew:true,resultLabel:'單筆貢獻利益（非淨利）',formulaText:costFormula,fields:[amount('price','實收商品金額',1000),...costs()],calculate:v=>contribution(v,v.price),validate:positive('price'),format:money,substitute:v=>costSub(v,v.price),details:(v,r)=>[row('貢獻利益率＝利益 ÷ 實收',percent(r/v.price)),...costBreakdown(v,v.price)],note:variableNote},
  {id:'discount',group:'獲利促銷',title:'折扣與促銷',subtitle:'確認折扣後獲利，守住促銷底線。',isNew:true,resultLabel:'促銷後單筆貢獻利益',formulaText:'實收商品金額＝原價 × 售價比例 − 賣家折價券。'+costFormula+' 損益兩平實收價＝（商品成本＋運費＋包材＋廣告）÷（1−平台費率−金流費率）。',fields:[amount('price','原價',1000),{...rate('saleRate','售價比例',90),hint:'90 代表九折；100 為原價'},amount('coupon','賣家負擔折價券',0),...costs()],validate:v=>({...((v.platform+v.payment>=1)?{platform:'平台與金流費率合計須小於 100%'}:{}),...((v.price*v.saleRate-v.coupon<0)?{coupon:'折價券不可超過折後商品金額'}:{})}),calculate:v=>contribution(v,v.price*v.saleRate-v.coupon),format:money,substitute:v=>`實收＝${number(v.price)} × ${percent(v.saleRate)} − ${number(v.coupon)}＝${number(v.price*v.saleRate-v.coupon)}；利益＝${costSub(v,v.price*v.saleRate-v.coupon)}`,details:v=>[...costBreakdown(v,v.price*v.saleRate-v.coupon),row('不虧損實收價（未含固定費用）',money(expenses(v)/(1-v.platform-v.payment))),row('底價代入',`${number(expenses(v))} ÷ (1 − ${percent(v.platform)} − ${percent(v.payment)})`)],note:variableNote},
- {id:'roas',group:'流量廣告',title:'廣告效益',subtitle:'不只看營業額，也看廣告後的利益。',isNew:true,resultLabel:'廣告投資報酬倍數 ROAS',formulaText:'ROAS＝廣告歸因營業額 ÷ 廣告支出。廣告後貢獻利益＝廣告歸因營業額 × 廣告前貢獻毛利率 − 廣告支出。損益兩平 ROAS＝1 ÷ 廣告前貢獻毛利率。',fields:[amount('revenue','廣告歸因營業額',72000),amount('spend','廣告支出',15000),rate('margin','廣告前貢獻毛利率',35)],validate:positive('spend','margin'),calculate:v=>v.revenue/v.spend,format:v=>`${number(v)} 倍`,substitute:v=>`${number(v.revenue)} ÷ ${number(v.spend)}`,details:v=>[row('廣告後貢獻利益',money(v.revenue*v.margin-v.spend)),row('利益代入',`${number(v.revenue)} × ${percent(v.margin)} − ${number(v.spend)}`),row('損益兩平 ROAS',`${number(1/v.margin)} 倍`),row('兩平代入',`1 ÷ ${percent(v.margin)}`)],note:'廣告前貢獻毛利率須已扣除商品、平台、金流、運費等變動成本，但不含本次廣告費。期間與歸因口徑須一致；利益未扣固定費用與稅負。'}
+ {id:'roas',group:'流量廣告',title:'廣告效益',subtitle:'不只看營業額，也看廣告後的利益。',isNew:true,resultLabel:'廣告投資報酬倍數 ROAS',formulaText:'ROAS＝廣告歸因營業額 ÷ 廣告支出。廣告後貢獻利益＝廣告歸因營業額 × 廣告前貢獻毛利率 − 廣告支出。損益兩平 ROAS＝1 ÷ 廣告前貢獻毛利率。',fields:[amount('revenue','廣告歸因營業額',72000),amount('spend','廣告支出',15000),rate('margin','廣告前貢獻毛利率',35)],validate:positive('spend','margin'),calculate:v=>v.revenue/v.spend,format:v=>`${number(v)} 倍`,substitute:v=>`${number(v.revenue)} ÷ ${number(v.spend)}`,details:v=>[row('廣告後貢獻利益',money(v.revenue*v.margin-v.spend)),row('利益代入',`${number(v.revenue)} × ${percent(v.margin)} − ${number(v.spend)}`),row('損益兩平 ROAS',`${number(1/v.margin)} 倍`),row('兩平代入',`1 ÷ ${percent(v.margin)}`)],note:'廣告前貢獻毛利率須已扣除商品、平台、金流、運費等變動成本，但不含本次廣告費。期間與歸因口徑須一致；利益未扣固定費用與稅負。'},
+ {
+  id: 'ad-revenue-forecast',
+  group: '流量廣告',
+  title: '廣告業績預估',
+  subtitle: '用廣告支出與預估 ROAS 試算可帶來的業績。',
+  resultLabel: '預估廣告營業額',
+  formulaText: '廣告支出 × ROAS',
+  fields: [
+   amount('spend', '廣告支出', 15000),
+   {...amount('roas', '預估 ROAS', 4.8, '倍'), hint: '4.8 倍（480%）請輸入 4.8'},
+  ],
+  calculate: ({spend, roas}) => spend * roas,
+  format: money,
+  substitute: ({spend, roas}) => {
+   const formatInput = new Intl.NumberFormat('zh-TW', {maximumSignificantDigits: 21});
+   return `${formatInput.format(spend)} × ${formatInput.format(roas)}`;
+  },
+  note: '結果為扣除廣告費及其他成本前的預估營業額。',
+ },
 ];
 export function evaluate(c,raw){
  const errors={},values={};

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { calculators, evaluate } from "./calculators.js";
 const defaults=c=>Object.fromEntries(c.fields.map(f=>[f.id,f.defaultValue]));
-const expected=[.35,1000,650,1000,285714.28571428574,857142.8571428572,72000,80,-10,4.8];
+const expected=[.35,1000,650,1000,285714.28571428574,857142.8571428572,72000,80,-10,4.8,72000];
 let checks=0;
 calculators.forEach((c,i)=>{const e=evaluate(c,defaults(c));assert.ok(Math.abs(e.result-expected[i])<1e-8,c.id);assert.ok(c.substitute(e.values));assert.ok(c.formulaText);checks+=3;
  for(const f of c.fields){for(const invalid of ['',null,undefined,-1,'abc',Infinity,1e13]){assert.equal(evaluate(c,{...defaults(c),[f.id]:invalid}).result,null,`${c.id}/${f.id}/${invalid}`);checks++;}
@@ -34,4 +34,11 @@ check('original-price',{discount:10.1},null);
 check('original-price',{salePrice:0},null);
 const be=calculators.find(c=>c.id==='break-even'),e=evaluate(be,defaults(be));
 assert.deepEqual(be.details(e.values,e.result).map(x=>x.value),['286 筆','10 筆']);checks++;
-console.log(`${checks+3} calculator checks passed; all ten tools verified.`);
+check('ad-revenue-forecast',{spend:425.5,roas:2.5},1063.75);
+check('ad-revenue-forecast',{spend:10000,roas:0.5},5000);
+check('ad-revenue-forecast',{spend:0},0);
+check('ad-revenue-forecast',{roas:0},0);
+check('ad-revenue-forecast',{spend:1e12,roas:1e12},null);
+const adForecast=calculators.find(c=>c.id==='ad-revenue-forecast');
+assert.equal(adForecast.substitute(evaluate(adForecast,{spend:10000,roas:1.005}).values),'10,000 × 1.005');checks++;
+console.log(`${checks+3} calculator checks passed across ${calculators.length} tools.`);
